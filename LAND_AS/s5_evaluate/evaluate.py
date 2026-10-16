@@ -121,7 +121,6 @@ def main():
 
     dataset_path = Path(args.dataset) if args.dataset else config.dataset_path_for(freq)
     bundle = load_data(path=dataset_path, freq=freq)
-    dem_cell_km = bundle.metadata.get("dem_cell_km", 1.0)
     folds = cv_folds(bundle, mode="loso")
     run_normalization = run_dir / "normalization.json"
     default_bundle = (
@@ -135,7 +134,7 @@ def main():
         {name: index for name, index in default_bundle.splits.items() if name.startswith("test")},
         args.batch_size,
         shuffle_train=False,
-        crop=crop_from_hp(hp, dem_cell_km),
+        crop=crop_from_hp(hp),
     )
     fold_test_loaders = {}
     output = run_dir / "evaluation"
@@ -157,7 +156,7 @@ def main():
                             {split_name: fold_bundle.splits[split_name]},
                             args.batch_size,
                             shuffle_train=False,
-                            crop=crop_from_hp(hp, dem_cell_km),
+                            crop=crop_from_hp(hp),
                         )[split_name],
                         fold_bundle.stats["target_scale"],
                     )

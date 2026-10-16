@@ -1,0 +1,67 @@
+{
+  "created_utc": "2026-10-04T01:42:53.251020+00:00",
+  "command": [
+    "C:\\Users\\JR\\Documents\\GitHub\\AS_rainfall\\LAND_AS\\s5_evaluate\\evaluate.py",
+    "--run",
+    "weekly_land_v3_huber_dem025v2_recent_bal",
+    "--dataset",
+    "LAND_AS/data/weekly_dataset_0p25km.npz"
+  ],
+  "cwd": "C:\\Users\\JR\\Documents\\GitHub\\AS_rainfall",
+  "python": {
+    "executable": "C:\\Users\\JR\\Documents\\GitHub\\AS_rainfall\\venv\\Scripts\\python.exe",
+    "version": "3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]",
+    "implementation": "CPython"
+  },
+  "platform": "Windows-10-10.0.26200-SP0",
+  "git": {
+    "commit": "2f1f6f53eab2b7e6a984635a1e3b64b7a456a570",
+    "dirty": true,
+    "status": "M LAND_AS/README.md\n M LAND_AS/s2_dataset/data.py\n M LAND_AS/s4_train/parallelize.py\n M LAND_AS/s4_train/train.py\n M LAND_AS/s4_train/tune.py\n M LAND_AS/s5_evaluate/evaluate.py\n?? LAND_AS/output/runs/weekly_land_v3_huber_dem025v2_recent_bal/\n?? LAND_AS/output/tuning/weekly_land_v3_huber_dem025v2_temporal_broad/\n?? nul"
+  },
+  "dataset": {
+    "path": "LAND_AS\\data\\weekly_dataset_0p25km.npz",
+    "exists": true,
+    "sha256": "fb2405c3645a47d80d8e2409ebe138c57bbf2ede43b7a0d8436c5e27fbc3fb57",
+    "size_bytes": 10828417
+  },
+  "packages": {
+    "numpy": "2.3.3",
+    "pandas": "2.3.2",
+    "scikit-learn": "1.7.2",
+    "torch": "2.8.0+cu129",
+    "optuna": "4.5.0",
+    "xarray": "2025.9.0",
+    "scipy": "1.16.2"
+  },
+  "source_files": [
+    {
+      "path": "LAND_AS/s5_evaluate/evaluate.py",
+      "sha256": "85e6f2a8016c84b93a8f75679d25ab0f7c7153cbc374cf200a757736de0743af"
+    },
+    {
+      "path": "LAND_AS/s3_model/model.py",
+      "sha256": "8fd45bd232d2de97979892633be5b2dc8b6207e5a0fe239adb89ffc664c4bc9d"
+    },
+    {
+      "path": "LAND_AS/s3_model/engine.py",
+      "sha256": "7afc064e2d626ae4c3f29a4ba5537ae4f1e927b35db27d69d4b24e08c948ad6a"
+    },
+    {
+      "path": "LAND_AS/s3_model/metrics.py",
+      "sha256": "c6d6c9b060421afff907284dc856a99e116a7788d4a3d8e1abc4366ff980f2c7"
+    },
+    {
+      "path": "LAND_AS/s2_dataset/data.py",
+      "sha256": "d3277425846e7692400e6a9a68b42c8ec33391744bedf88e8915099de730b5c4"
+    },
+    {
+      "path": "LAND_AS/config.py",
+      "sha256": "fed4d3b5fd75cc88c83b35c2a4a463ef10a9fc36307b298cc20320b64d61277a"
+    },
+    {
+      "path": "LAND_AS/provenance.py",
+      "sha256": "fc10d7301574a8fc1b1774a0e3c3beba3db3a3e6f18df82d4eaf83365c347522"
+    }
+  ]
+}

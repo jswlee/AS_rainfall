@@ -120,13 +120,6 @@ def main():
     hp["dataset_freq"] = freq
     hp["dem_cell_km"] = dem_cell_km
     hp["dataset_path"] = str(dataset_path)
-    # Record the resolved (size, km) crops so the run does not depend on the
-    # choice-table indices if dem_choices() changes later.
-    if "local_dem_crop" not in hp and "local_dem_cfg" in hp:
-        from LAND_AS.s2_dataset.data import dem_choices
-        local_choices, regional_choices = dem_choices(dem_cell_km)
-        hp["local_dem_crop"] = list(local_choices[hp["local_dem_cfg"]])
-        hp["regional_dem_crop"] = list(regional_choices[hp["regional_dem_cfg"]])
     hp["train_cv_mode"] = args.cv_mode
     if args.balanced_stations:
         hp["balanced_stations"] = True

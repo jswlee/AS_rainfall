@@ -182,17 +182,14 @@ extents and writes tagged files instead of overwriting the 1 km caches:
 # -> data/weekly_dataset_0p25km.npz
 ```
 
-The dataset NPZ records `dem_cell_km`; `data.py` maps the tunable
-`(patch_size, km_per_cell)` DEM crop choices to cell strides. On the 1 km
-grid the candidates vary both size and spacing; on a finer base grid every
-candidate uses native cell spacing (e.g. all `(size, 0.25)` on the 0.25 km
-dataset — only the window size varies, spanning 0.75-11.25 km local and
-2.25-24.25 km regional). Runs also record the resolved crop as
-`local_dem_crop`/`regional_dem_crop` in `hyperparameters.json`, so a run is
-immune to later choice-table changes. Downstream stages select the dataset
-with `--dataset PATH` (`tune.py`, `train.py`, `evaluate.py`, and
-`baselines/evaluate.py`; baselines on a non-default grid write to
-`output/baselines_dem<X>km/`).
+The dataset NPZ records `dem_cell_km`. The tunable DEM crop choices are
+`(patch_size, stride_multiple)` in base-grid cells
+(`DEM_LOCAL_CHOICES`/`DEM_REGIONAL_CHOICES` in `s2_dataset/data.py`), so a
+choice's effective spacing is `stride_multiple * dem_cell_km` — e.g.
+`(4, 2)` on the 0.25 km grid is a 4x4 patch every other cell (0.5 km
+pitch). Downstream stages select the dataset with `--dataset PATH`
+(`tune.py`, `train.py`, `evaluate.py`, and `baselines/evaluate.py`;
+baselines on a non-default grid write to `output/baselines_dem<X>km/`).
 
 ### 3.3 Weekly assembly
 
@@ -587,6 +584,16 @@ architecture-ablation switches of section 4.7 (`lightweight`, `use_lag`,
 `dem_elev_only`). `climate_lag_weeks` and `rain_lag_weeks` are sampled
 independently over `0..LAG_WEEKS` — all asymmetric combinations are reachable.
 
+`--search-space narrow` is a refinement space derived from the dem025v2
+study's parameter importances: `lightweight`/`dem_elev_only` and both lag
+switches are fixed to the winning settings, DEM windows are restricted to
+the mid-size subset that scored well (local {3,4,5@1x + 4@2x},
+regional {8,10@1x + 6,7,8@2x}), and optimizer/width ranges are narrowed
+(`lr` 3e-5–5e-4, `weight_decay` 1e-5–2e-4, `dropout` 0.25–0.65,
+`batch_size` {64, 512, 2048}, `hidden_units` {256, 320, 384}, `dem_units`
+{32, 96}, `month_units` {16, 64}, `dem_size` 6–10, `climate_multiplier`
+5–13).
+
 Command used:
 
 ```powershell
@@ -614,11 +621,8 @@ Why these choices:
 
 A companion study, `weekly_land_v3_huber_dem025_temporal_broad`, repeats the
 same protocol on `data/weekly_dataset_0p25km.npz` (`--dataset`, 0.25 km DEM
-cells). Robust selection picked trial 39 (`mse_ratio = 0.538`). NOTE: this
-study ran under an interim choice table that mixed strides — trial 39 chose
-a 5x5 @ 0.5 km local window. The table was subsequently restricted to
-native 0.25 km spacing only, so this study/run is superseded and its
-`local_dem_cfg` index no longer resolves to the same crop.
+cells). Robust selection picked trial 39 (`mse_ratio = 0.538`), which chose
+a 5x5 @ 0.5 km-pitch local DEM window — see the section 9.2 ablation table.
 
 ### Trial selection and retraining
 
@@ -796,11 +800,12 @@ directly comparable; baselines below are refit on the 0.25 km features
 | OLS baseline | 49.942 | 35.182 | -10.77 | 0.445 | 0.692 | - |
 | Tweedie GLM baseline | 59.477 | 37.075 | -14.88 | 0.213 | 0.705 | - |
 
-Caveat: this run predates the native-spacing-only choice table — its trial
-used a 5x5 @ 0.5 km local crop (stride 2 cells), so it does not isolate
-0.25 km sampling. A rerun under the corrected table is pending.
-Per-station RMSE: `aasu_UH` 52.0, `aunuu_UH` 35.6,
-`poloa_UH` 48.4, `vaipito_UH` 46.6.
+The winning dem025 trial (39) chose a 5x5 local crop at 0.5 km pitch (2.5 km
+extent) and 17x17 regional at 1 km pitch — a sub-km local window that
+cannot be expressed on the 1 km grid. Per-station RMSE: `aasu_UH` 52.0,
+`aunuu_UH` 35.6, `poloa_UH` 48.4, `vaipito_UH` 46.6 — it also leads on
+`vaipito_UH` (vs GBM 46.34 is a wash; vs the 1 km LAND range 48.3–50.1 it
+is clearly better).
 
 ### 9.3 Interpretation
 

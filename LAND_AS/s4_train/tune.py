@@ -16,9 +16,10 @@ import torch
 
 from LAND_AS import config
 from LAND_AS.s2_dataset.data import (
+    DEM_LOCAL_CHOICES,
+    DEM_REGIONAL_CHOICES,
     crop_from_hp,
     cv_folds,
-    dem_choices,
     load_data,
     loaders,
     model_metadata,
@@ -54,22 +55,33 @@ def main():
                         help="weight the Gamma amount NLL by log1p(target); ignored by scalar Huber")
     parser.add_argument("--balanced-stations", action="store_true",
                         help="sample training weeks with equal expected station weight")
-    parser.add_argument("--search-space", default="core", choices=["core", "broad"],
-                        help="core retunes v5-sensitive knobs; broad also searches model width, dropout, batch size, and DEM size")
+    parser.add_argument("--search-space", default="core", choices=["core", "broad", "narrow"],
+                        help="core retunes v5-sensitive knobs; broad also searches model width, dropout, "
+                             "batch size, and DEM size; narrow is the dem025v2-informed space (lags and "
+                             "ablations fixed, mid-size DEM windows only)")
     parser.add_argument("--daily", action="store_true",
                         help="tune on daily_dataset.npz (lag weeks become lag days)")
-    parser.add_argument("--dataset", type=str, default=None,
-                        help="dataset NPZ to tune on (default: the config path for the freq)")
+    parser.add_argument("--dataset", type=str, action="append", default=None,
+                        help="dataset NPZ to tune on (default: the config path for the freq); "
+                             "repeat the flag to tune across datasets — each trial then also "
+                             "samples dem_cell_km to pick which one it trains on")
     parser.add_argument("--study", default="weekly_land")
     args = parser.parse_args()
 
     freq = "daily" if args.daily else "weekly"
-    dataset_path = Path(args.dataset) if args.dataset else config.dataset_path_for(freq)
+    dataset_paths = ([Path(p) for p in args.dataset]
+                     if args.dataset else [config.dataset_path_for(freq)])
     torch.manual_seed(config.SEED)
     np.random.seed(config.SEED)
-    bundle = load_data(path=dataset_path, freq=freq)
-    dem_cell_km = bundle.metadata.get("dem_cell_km", 1.0)
-    local_choices, regional_choices = dem_choices(dem_cell_km)
+    # Keyed by DEM cell size; rows/splits are identical across resolutions so
+    # a single fold set serves every bundle — only the DEM arrays differ.
+    bundles = {}
+    for p in dataset_paths:
+        b = load_data(path=p, freq=freq)
+        bundles[b.metadata.get("dem_cell_km", 1.0)] = b
+    dem_cell_km = next(iter(bundles))
+    bundle = bundles[dem_cell_km]
+    dataset_path = dataset_paths[0]
     folds = cv_folds(bundle, count=args.folds, mode=args.cv_mode)
     if not folds:
         raise ValueError(f"{args.cv_mode} produced no validation folds; use --folds >= 2")
@@ -82,19 +94,48 @@ def main():
     def objective(trial):
         # Fixed knobs live in config.DEFAULTS; only params with measured
         # importance are searched (v5: lr >> rain_lag ~ local_dem_cfg >> rest).
+        if len(bundles) > 1:
+            cell_km = trial.suggest_categorical("dem_cell_km", sorted(bundles))
+        else:
+            cell_km = dem_cell_km
+        trial_bundle = bundles[cell_km]
         hp = {
             **config.DEFAULTS,
-            "climate_lag_weeks": trial.suggest_int("climate_lag_weeks", 0, bundle.metadata["lag_max"]),
             "model_type": args.model_type,
             "rainfall_weight": args.rainfall_weight,
             "balanced_stations": args.balanced_stations,
-            "learning_rate": trial.suggest_float("learning_rate", 1e-6, 1e-3, log=True),
-            "weight_decay": trial.suggest_float("weight_decay", 1e-5, 1e-3, log=True),
-            "rain_lag_weeks": trial.suggest_int("rain_lag_weeks", 0, bundle.metadata["lag_max"]),
-            "local_dem_cfg": trial.suggest_int("local_dem_cfg", 0, len(local_choices) - 1),
-            "regional_dem_cfg": trial.suggest_int("regional_dem_cfg", 0, len(regional_choices) - 1),
-            "dem_cell_km": dem_cell_km,
+            "dem_cell_km": cell_km,
         }
+        if args.search_space == "narrow":
+            # dem025v2-informed space: elevation-only DEM, no antecedent lags,
+            # lightweight branch, and the DEM windows / widths that scored well.
+            hp.update({
+                "climate_lag_weeks": 0,
+                "rain_lag_weeks": 0,
+                "lightweight": 1,
+                "dem_channels": 1,
+                "learning_rate": trial.suggest_float("learning_rate", 3e-5, 5e-4, log=True),
+                "weight_decay": trial.suggest_float("weight_decay", 1e-5, 2e-4, log=True),
+                "local_dem_cfg": trial.suggest_categorical("local_dem_cfg", [2, 3, 4, 6]),
+                "regional_dem_cfg": trial.suggest_categorical("regional_dem_cfg", [2, 4, 6, 7, 8]),
+                "climate_units": int(bundle.metadata["climate_block"])
+                    * trial.suggest_int("climate_multiplier", 5, 13),
+                "dem_units": trial.suggest_categorical("dem_units", [32, 96]),
+                "month_units": trial.suggest_categorical("month_units", [16, 64]),
+                "hidden_units": trial.suggest_categorical("hidden_units", [256, 320, 384]),
+                "dropout": trial.suggest_float("dropout", 0.25, 0.65),
+                "batch_size": trial.suggest_categorical("batch_size", [64, 512, 2048]),
+                "dem_size": trial.suggest_int("dem_size", 6, 10),
+            })
+        else:
+            hp.update({
+                "climate_lag_weeks": trial.suggest_int("climate_lag_weeks", 0, bundle.metadata["lag_max"]),
+                "rain_lag_weeks": trial.suggest_int("rain_lag_weeks", 0, bundle.metadata["lag_max"]),
+                "learning_rate": trial.suggest_float("learning_rate", 1e-6, 1e-3, log=True),
+                "weight_decay": trial.suggest_float("weight_decay", 1e-5, 1e-3, log=True),
+                "local_dem_cfg": trial.suggest_int("local_dem_cfg", 0, len(DEM_LOCAL_CHOICES) - 1),
+                "regional_dem_cfg": trial.suggest_int("regional_dem_cfg", 0, len(DEM_REGIONAL_CHOICES) - 1),
+            })
         # climate_units must be a multiple of the channel count, which grows
         # with climate_lag_weeks; keep the per-channel conv width fixed so
         # every lag depth stays compatible (core = DEFAULTS width, broad = searched).
@@ -116,7 +157,7 @@ def main():
                 hp["rain_lag_weeks"] = 0
             if trial.suggest_categorical("dem_elev_only", [0, 1]):
                 hp["dem_channels"] = 1
-        else:
+        elif args.search_space == "core":
             hp["climate_units"] = channels * (
                 config.DEFAULTS["climate_units"] // bundle.metadata["climate_block"]
             )
@@ -128,11 +169,11 @@ def main():
         print(f"trial {trial.number} hps: "
               + ", ".join(f"{k}={v}" for k, v in hp.items()))
         crop = crop_from_hp(hp)
-        trial_metadata = model_metadata(bundle, climate_lag=hp["climate_lag_weeks"], rain_lag=hp["rain_lag_weeks"], dem_channels=hp.get("dem_channels"))
+        trial_metadata = model_metadata(trial_bundle, climate_lag=hp["climate_lag_weeks"], rain_lag=hp["rain_lag_weeks"], dem_channels=hp.get("dem_channels"))
         scores, raw_scores = [], []
         fit_monitor = "mse" if args.opt_metric in ("mse", "mse_ratio") else "mae"
         for train_index, val_index in folds:
-            fold_bundle = normalized_bundle(bundle, train_index)
+            fold_bundle = normalized_bundle(trial_bundle, train_index)
             fold_loaders = loaders(
                 fold_bundle, {"train": train_index, "val": val_index}, hp["batch_size"],
                 crop=crop, balance_stations=hp["balanced_stations"],
@@ -185,9 +226,10 @@ def main():
         "fold_agg": args.fold_agg,
         "search_space": args.search_space,
         "dataset_freq": freq,
-        "dem_cell_km": dem_cell_km,
-        "dataset_path": str(dataset_path),
+        "dataset_paths": [str(p) for p in dataset_paths],
     })
+    # dem_cell_km is already in best_params when it was a sampled dimension
+    best.setdefault("dem_cell_km", dem_cell_km)
     if args.model_type == "huber":
         best["loss_type"] = args.loss_type
         best["huber_delta"] = args.huber_delta

@@ -42,7 +42,7 @@ def _train_fold(task, bundle=None):
     fold_bundle = bundle if legacy_normalization else normalized_bundle(bundle, train_index)
     fold_loaders = loaders(
         fold_bundle, {"train": train_index, "val": val_index}, hp["batch_size"],
-        crop=crop_from_hp(hp, bundle.metadata.get("dem_cell_km", 1.0)),
+        crop=crop_from_hp(hp),
         balance_stations=hp.get("balanced_stations", False),
     )
     metadata = model_metadata(fold_bundle, hp.get("climate_patch"), hp.get("climate_lag_weeks"), hp.get("rain_lag_weeks"), dem_channels=hp.get("dem_channels"))
