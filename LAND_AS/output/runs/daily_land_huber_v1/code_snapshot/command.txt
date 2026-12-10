@@ -1,0 +1,1 @@
+C:\Users\JR\Documents\GitHub\AS_rainfall\LAND_AS\s4_train\train.py --daily --hyperparameters LAND_AS/output/daily_hubv1_hp.json --run daily_land_huber_v1 --cv-mode loso_recent --balanced-stations --folds 6 --seeds 1 --epochs 500 --patience 50 --workers 2

@@ -1,0 +1,1 @@
+C:\Users\JR\Documents\GitHub\AS_rainfall\LAND_AS\s4_train\train.py --hyperparameters LAND_AS/output/daily_hubv2_nolag_hp.json --daily --run daily_land_huber_v2_nolag --seeds 1 --epochs 300 --patience 40 --workers 2

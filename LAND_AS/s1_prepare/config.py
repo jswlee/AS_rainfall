@@ -64,7 +64,13 @@ FREQ = "weekly"
 #             whole station is dropped rather than masked.
 # pioa_afono was tested and RETAINED: its exclusion worsened t36 test RMSE
 # (49.32 -> 50.02); its zeros are largely real co-occurring dry weeks.
-QC_EXCLUDE_STATIONS = frozenset({"afono_UH", "aunuu"})
+# aunuu re-included 2026-11-06 for a train-side augmentation experiment
+# (weekly_dataset_0p25km_aunuu.npz): its 1997-2002 record is coarse
+# (0.1-inch resolution -> drizzle days read as zero) but real, and it is
+# co-located with test station aunuu_UH. afono_UH stays excluded: its
+# record starts 2017-08-24, so it can never be a train station, and its
+# gauge-offline flat-zero runs are post-2016.
+QC_EXCLUDE_STATIONS = frozenset({"afono_UH"})
 
 # Per-station keep windows (inclusive, YYYY-MM-DD): rows outside are dropped.
 # vaipito2000 is retained only where its record is corroborated by the rest
@@ -244,6 +250,13 @@ DAILY_VARIABLE_CONFIGS = {
     "skin_temp": {
         "description": "Skin temperature",
         "variable": "Skin Temperature", "interpolate": True,
+    },
+    # Added 2026-11-06 for the richer-covariate experiment (item 4):
+    # slp was the only raw reanalysis variable never consumed; synoptic
+    # pressure tracks trade-wind strength and passing systems.
+    "slp": {
+        "description": "Sea level pressure",
+        "variable": "Sea Level Pressure",
     },
 }
 

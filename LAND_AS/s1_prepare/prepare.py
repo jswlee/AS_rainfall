@@ -26,7 +26,7 @@ def _dem_tag(dem_cell_km):
 
 
 def prepare(start_date="1980-01-01", end_date="2024-12-31", rebuild=False, freq="weekly",
-            dem_cell_km=1.0):
+            dem_cell_km=1.0, out_tag=""):
     required = [
         daily_config.DEM_PATH,
         daily_config.STATION_METADATA_PATH,
@@ -74,8 +74,8 @@ def prepare(start_date="1980-01-01", end_date="2024-12-31", rebuild=False, freq=
         )
 
     out_path = (
-        config.DATA_DIR / f"{freq}_dataset{tag}.npz"
-        if tag
+        config.DATA_DIR / f"{freq}_dataset{tag}{out_tag}.npz"
+        if tag or out_tag
         else config.dataset_path_for(freq)
     )
     return assemble(
@@ -97,9 +97,11 @@ def main():
                         help="base DEM patch cell size in km covering the usual ~11/25 km "
                              "extents (e.g. 0.25 writes dem_0p25km.npz and "
                              "<freq>_dataset_0p25km.npz; 1.0 keeps the default files)")
+    parser.add_argument("--out-tag", default="",
+                        help="extra suffix for the dataset filename, e.g. '_aunuu'")
     args = parser.parse_args()
     freq = "daily" if args.daily else "weekly"
-    print(prepare(args.start_date, args.end_date, args.rebuild, freq, args.dem_cell_km))
+    print(prepare(args.start_date, args.end_date, args.rebuild, freq, args.dem_cell_km, args.out_tag))
 
 
 if __name__ == "__main__":

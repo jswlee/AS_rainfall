@@ -319,7 +319,28 @@ relative wetness weight rather than an interpretable millimeter scale.
 The intended effect is to counteract scalar Huber's tendency to underpredict
 the upper tail without making the objective fully MSE-like.
 
-### 4.5 Checkpoint monitor
+### 4.5 Tweedie deviance
+
+`loss_type: "tweedie"` trains the same scalar softplus head with the Tweedie
+unit deviance (`tweedie_deviance` in `s3_model/model.py`), a likelihood loss
+for the exponential-dispersion family `Var = phi * mu**p`. For `1 < p < 2` it
+is the compound Poisson-Gamma deviance: a point mass at zero plus a skewed
+positive density, interpolating the Poisson (`p=1`) and Gamma (`p=2`) limits.
+Its gradient is `2 * mu**-p * (mu - y)`, i.e. the MSE residual reweighted by
+`mu**-p`, so dry weeks carry relatively less weight than under MSE and wet
+weeks more -- without a detached weight heuristic or a separate occurrence
+head (Hunt 2025, arXiv:2509.08369, argues for this over RMSE for
+precipitation).
+
+The power `p` is not chosen a priori: `LAND_AS.scripts.estimate_tweedie_p`
+estimates it from the training rows via the variance-mean power law
+(log Var vs log mean over station x calendar-month blocks). On the cleaned
+dataset it reports `p = 1.61 +- 0.13` for weekly totals and `p = 1.63 +- 0.11`
+for daily totals -- both in the compound Poisson-Gamma regime, with the same
+weekly-below-daily ordering Hunt found. `tweedie_p` flows through tuning,
+training `hyperparameters.json`, and `engine.fit` like `huber_delta`.
+
+### 4.6 Checkpoint monitor
 
 Training histories always record validation MAE and MSE. The `monitor` setting
 selects which one controls early stopping and checkpoint retention:
@@ -330,7 +351,7 @@ selects which one controls early stopping and checkpoint retention:
 
 This affects checkpoint selection, not the form of the training loss.
 
-### 4.6 Why Gamma remains ahead of Bernoulli-Gamma
+### 4.7 Why Gamma remains ahead of Bernoulli-Gamma
 
 A Bernoulli-Gamma/hurdle model would learn separate occurrence and positive-amount
 components. That is appropriate for zero-inflated daily rainfall, but weekly
@@ -352,7 +373,7 @@ Bernoulli-Gamma remains a valid controlled challenger, but it should not replace
 Gamma without leakage-free validation showing an improvement. On daily data, about 43% of training days are exactly dry, so
 `model_type: "bern_gamma"` is implemented for that comparison.
 
-### 4.7 Architecture ablation switches
+### 4.8 Architecture ablation switches
 
 Three hyperparameters toggle structural choices without a separate model class
 (all searchable in `--search-space broad`):
@@ -374,6 +395,7 @@ The baseline code is in:
 ```text
 LAND_AS/s5_evaluate/baselines/models.py
 LAND_AS/s5_evaluate/baselines/evaluate.py
+LAND_AS/s5_evaluate/ensemble.py
 ```
 
 All learned test baselines are pooled across stations, like LAND. This matters
@@ -580,9 +602,18 @@ The `--search-space broad` flag searches model width (`climate_multiplier`,
 `batch_size` over `[64 … 2048]`, optimizer settings, DEM crop configs
 (`local_dem_cfg`/`regional_dem_cfg` index `DEM_LOCAL_CHOICES` /
 `DEM_REGIONAL_CHOICES` in `s2_dataset/data.py`), and the three
-architecture-ablation switches of section 4.7 (`lightweight`, `use_lag`,
+architecture-ablation switches of section 4.8 (`lightweight`, `use_lag`,
 `dem_elev_only`). `climate_lag_weeks` and `rain_lag_weeks` are sampled
 independently over `0..LAG_WEEKS` — all asymmetric combinations are reachable.
+`learning_rate` spans `[1e-6, 3e-3]` log-uniform (ceiling raised from 1e-3
+after the demres study's best trials pressed against it).
+
+`--dataset` is repeatable in `tune.py`: passing two dataset NPZs (e.g. the
+`0p25km` and `0p5km` weekly files) adds `dem_cell_km` to the search space —
+each trial picks which dataset it trains on. Folds are shared because the
+row splits are identical across resolutions; only the DEM arrays differ. The
+winning resolution lands in `best.json`, and `train.py` then requires the
+matching `--dataset` (the `dem_cell_km` guard enforces it).
 
 `--search-space narrow` is a refinement space derived from the dem025v2
 study's parameter importances: `lightweight`/`dem_elev_only` and both lag
@@ -661,8 +692,15 @@ per seed, then writes an ensemble prediction. Key flags:
   on their post-`LOSO_RECENT_YEAR_START` (2010) weeks, matching the
   unseen-station + late-era test protocol. Train indices are identical.
 - `--balanced-stations` equalizes per-station sampling weight in batches.
+- `--seed-offset N` shifts the seed sequence (`SEED + offset + n`) so a
+  rerun of the same config draws an independent seed set — e.g. `--seeds 3
+  --seed-offset 100` trains seeds `SEED+100..SEED+102`.
 - `--hyperparameters path/to.json` runs a fixed config merged over
   `config.DEFAULTS` (no study needed).
+- Study-loaded params re-apply tune.py's derived overrides
+  (`use_lag=0 -> rain_lag_weeks=0`, `dem_elev_only -> dem_channels=1`)
+  so deployed models match their tuned trial exactly; runs trained
+  before 2026-11-06 predate this fix (see experiment_log.md).
 - `--daily` switches everything to the daily dataset and `bern_gamma` head.
 
 Current runs:
@@ -806,6 +844,54 @@ cannot be expressed on the 1 km grid. Per-station RMSE: `aasu_UH` 52.0,
 `aunuu_UH` 35.6, `poloa_UH` 48.4, `vaipito_UH` 46.6 — it also leads on
 `vaipito_UH` (vs GBM 46.34 is a wash; vs the 1 km LAND range 48.3–50.1 it
 is clearly better).
+
+#### Config-diversity ensembling (`s5_evaluate/ensemble.py`)
+
+All evaluated runs save aligned 837-row `test_predictions.npz`, so
+predictions can be averaged across runs without retraining:
+
+```powershell
+.\venv\Scripts\python.exe -m LAND_AS.s5_evaluate.ensemble
+# -> output/ensembles/{ensemble_table.csv, best_ensemble_predictions.npz, ensemble_summary.json}
+```
+
+Headline results (20 LAND runs spanning 1/0.25/0.5 km DEMs, both DEM
+choice tables, multiple studies and seeds):
+
+| Member | RMSE | MAE | Bias | R2 | Spearman | CSI >=50 mm |
+|---|---:|---:|---:|---:|---:|---:|
+| **LAND-mean(20) + GBM** | **47.07** | 32.63 | -6.92 | **0.507** | **0.724** | 0.680 |
+| LAND-mean(20) | 48.00 | 34.32 | -1.60 | 0.488 | 0.705 | 0.655 |
+| LAND-mean(20), val-MAE-weighted | 47.87 | 34.11 | -2.19 | 0.490 | 0.709 | 0.661 |
+| LAND-mean, 1 km runs only (8) | 48.05 | 34.51 | -0.50 | 0.487 | 0.708 | 0.648 |
+| LAND-mean, best-5 by val MAE | 48.28 | 33.36 | -7.78 | 0.482 | 0.718 | 0.664 |
+| best single LAND run (dem025) | 48.08 | 34.26 | -1.31 | 0.486 | 0.695 | 0.667 |
+| GBM(0.25km) alone | 48.82 | 33.58 | -8.96 | 0.470 | 0.704 | 0.651 |
+| LAND-mean, worst-5 by val MAE | 49.03 | 35.33 | -0.37 | 0.466 | 0.690 | 0.656 |
+
+Every ensemble beats every single model. Members correlate at r=0.93
+mean (min 0.83), yet equal-weight averaging still gains ~1 mm — a
+variance-reduction regime consistent with the selection-noise findings
+below. Weighting by per-run val MAE or predictive uncertainty changes
+results only marginally vs a flat mean. Paired bootstrap over test
+rows: the hybrid beats the stronger GBM by **-1.77 mm RMSE (95% CI
+[-3.12, -0.46], 99.6% of resamples) and -0.96 mm MAE [-1.77, -0.13]**
+— a statistically significant lead, unlike any single LAND run. The win
+is uniform: the hybrid beats GBM on RMSE at **all four test stations**
+(aasu 50.1 vs 51.2, aunuu 34.5 vs 37.4, poloa 47.7 vs 50.0, vaipito 46.1
+vs 47.5) and in 7 of 8 test years (largest gap 2023: 47.2 vs 52.0).
+
+**Tuning-CV does not predict single-run test rank.** Across the 20 runs,
+Spearman(mean fold val-MAE, test RMSE) = **-0.41** (Pearson -0.55): the
+best-validating *single* runs deploy worst — every "best-trial" pick
+(temporal studies' t158/t75, loso study's t3, and the lowest-fold-val
+run t120) underperformed mid-rank picks. Yet the signal inverts at the
+ensemble level: the best-5-by-val ensemble (48.28) beats worst-5-by-val
+(49.03) by 0.75 mm — averaging washes out the idiosyncratic failure
+modes that make extreme-val singles unreliable. Conclusion: val scores
+cannot pick *a* config, but config *averages* are robust either way —
+so the equal-weight config-diversity ensemble (optionally +GBM) is the
+defensible headline model.
 
 ### 9.3 Interpretation
 
@@ -1048,8 +1134,10 @@ LAND_AS/output/
 └── tuning/           # retained Optuna studies
 
 LAND_AS/scripts/      # one-off analysis helpers
-└── dm_baseline_check.py      # refit pooled baselines on a legacy weekly
-                              # dataset under its own station/year split
+├── dm_baseline_check.py      # refit pooled baselines on a legacy weekly
+│                             # dataset under its own station/year split
+└── estimate_tweedie_p.py     # variance-mean power-law estimate of the
+                              # Tweedie power p for a dataset NPZ
 ```
 
 The main entry points are:

@@ -25,7 +25,8 @@ def device():
 
 def fit(model, train_loader, val_loader, epochs, patience, learning_rate, weight_decay, target_scale,
         target_device=None, use_cosine_scheduler=True, rainfall_weight=False, monitor="mae",
-        min_epochs=0, huber_delta=0.5, loss_type=None, dry_wet_ratio=1.0, lambda_bce=1.0):
+        min_epochs=0, huber_delta=0.5, loss_type=None, dry_wet_ratio=1.0, lambda_bce=1.0,
+        tweedie_p=1.5):
     target_device = target_device or device()
     model.to(target_device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=weight_decay)
@@ -43,7 +44,7 @@ def fit(model, train_loader, val_loader, epochs, patience, learning_rate, weight
             target = target.to(target_device)
             optimizer.zero_grad()
             loss = training_loss(model, model(features), target, rainfall_weight, huber_delta,
-                                 loss_type, dry_wet_ratio, lambda_bce)
+                                 loss_type, dry_wet_ratio, lambda_bce, tweedie_p)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             optimizer.step()

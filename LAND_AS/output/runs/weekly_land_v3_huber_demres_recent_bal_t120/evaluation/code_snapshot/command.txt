@@ -1,0 +1,1 @@
+C:\Users\JR\Documents\GitHub\AS_rainfall\LAND_AS\s5_evaluate\evaluate.py --run weekly_land_v3_huber_demres_recent_bal_t120 --dataset LAND_AS/data/weekly_dataset_0p5km.npz

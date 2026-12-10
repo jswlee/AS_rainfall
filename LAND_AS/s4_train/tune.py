@@ -46,9 +46,12 @@ def main():
                         help="aggregate fold scores by mean or median")
     parser.add_argument("--model-type", default="gamma", choices=["gamma", "huber", "bern_gamma"],
                         help="output head to tune")
-    parser.add_argument("--loss-type", default="huber", choices=["huber", "huber_weighted"],
-                        help="scalar Huber loss when --model-type huber")
+    parser.add_argument("--loss-type", default="huber", choices=["huber", "huber_weighted", "tweedie"],
+                        help="scalar-head loss when --model-type huber")
     parser.add_argument("--huber-delta", type=float, default=0.5)
+    parser.add_argument("--tweedie-p", type=float, default=1.5,
+                        help="Tweedie power when --loss-type tweedie; estimate with "
+                             "scripts/estimate_tweedie_p.py (weekly ~1.6)")
     parser.add_argument("--lambda-bce", type=float, default=1.0,
                         help="occurrence-loss weight when --model-type bern_gamma")
     parser.add_argument("--rainfall-weight", action="store_true",
@@ -131,7 +134,7 @@ def main():
             hp.update({
                 "climate_lag_weeks": trial.suggest_int("climate_lag_weeks", 0, bundle.metadata["lag_max"]),
                 "rain_lag_weeks": trial.suggest_int("rain_lag_weeks", 0, bundle.metadata["lag_max"]),
-                "learning_rate": trial.suggest_float("learning_rate", 1e-6, 1e-3, log=True),
+                "learning_rate": trial.suggest_float("learning_rate", 1e-6, 3e-3, log=True),
                 "weight_decay": trial.suggest_float("weight_decay", 1e-5, 1e-3, log=True),
                 "local_dem_cfg": trial.suggest_int("local_dem_cfg", 0, len(DEM_LOCAL_CHOICES) - 1),
                 "regional_dem_cfg": trial.suggest_int("regional_dem_cfg", 0, len(DEM_REGIONAL_CHOICES) - 1),
@@ -164,6 +167,7 @@ def main():
         if args.model_type == "huber":
             hp["loss_type"] = args.loss_type
             hp["huber_delta"] = args.huber_delta
+            hp["tweedie_p"] = args.tweedie_p
         if args.model_type == "bern_gamma":
             hp["lambda_bce"] = args.lambda_bce
         print(f"trial {trial.number} hps: "
@@ -191,7 +195,7 @@ def main():
                 hp["learning_rate"], hp["weight_decay"], fold_bundle.stats["target_scale"], device(),
                 rainfall_weight=hp["rainfall_weight"], monitor=fit_monitor,
                 min_epochs=args.min_epochs, huber_delta=hp.get("huber_delta", 0.5),
-                loss_type=hp.get("loss_type"), **fit_kwargs,
+                loss_type=hp.get("loss_type"), tweedie_p=hp.get("tweedie_p", 1.5), **fit_kwargs,
             )
             raw_scores.append(score)
             if args.opt_metric == "mse_ratio":
@@ -233,6 +237,7 @@ def main():
     if args.model_type == "huber":
         best["loss_type"] = args.loss_type
         best["huber_delta"] = args.huber_delta
+        best["tweedie_p"] = args.tweedie_p
     if args.model_type == "bern_gamma":
         best["lambda_bce"] = args.lambda_bce
     save_json(best, output / "best.json")

@@ -1,0 +1,1 @@
+C:\Users\JR\Documents\GitHub\AS_rainfall\LAND_AS\s4_train\tune.py --study smoke_tweedie --trials 1 --folds 3 --epochs 3 --min-epochs 0 --cv-mode temporal --model-type huber --loss-type tweedie --tweedie-p 1.609 --dataset LAND_AS/data/weekly_dataset_0p25km.npz

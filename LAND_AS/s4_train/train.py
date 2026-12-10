@@ -64,6 +64,15 @@ def _load_hyperparameters(args, bundle):
         if "climate_multiplier" in best:
             lag = best.get("climate_lag_weeks", bundle.metadata["lag_max"])
             best["climate_units"] = (1 + lag) * bundle.metadata["climate_block"] * best.pop("climate_multiplier")
+        # Re-apply the derived overrides tune.py made in-memory at trial
+        # time: trial params only store the sampled flags, so without this
+        # the deployed model's architecture silently differs from the
+        # tuned trial (e.g. dem_elev_only=1 must actually drop channels,
+        # use_lag=0 must actually zero the lag depth).
+        if not best.get("use_lag", 1):
+            best["rain_lag_weeks"] = 0
+        if best.get("dem_elev_only"):
+            best["dem_channels"] = 1
         hp.update(best)
         print(f"Loaded best hyperparameters from {description}")
     return hp
@@ -78,6 +87,9 @@ def main():
     parser.add_argument("--run", default="weekly_land")
     parser.add_argument("--folds", type=int, default=None)
     parser.add_argument("--seeds", type=int, default=3)
+    parser.add_argument("--seed-offset", type=int, default=0,
+                        help="shift the seed sequence (seed = SEED + offset + n) so a rerun "
+                             "of the same config draws an independent seed set")
     parser.add_argument("--epochs", type=int, default=500)
     parser.add_argument("--patience", type=int, default=50)
     parser.add_argument("--batch-size", type=int, default=None,
@@ -142,7 +154,8 @@ def main():
     save_json(bundle.stats, output / "normalization.json")
     save_json({"station_roles": bundle.metadata["roles"]}, output / "split.json")
 
-    train_folds(bundle, folds, hp, args.seeds, args.epochs, args.patience, output, workers)
+    train_folds(bundle, folds, hp, args.seeds, args.epochs, args.patience, output, workers,
+                seed_offset=args.seed_offset)
     print(f"models saved to {output}")
 
 

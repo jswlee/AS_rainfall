@@ -1,0 +1,112 @@
+{
+  "created_utc": "2026-11-05T01:49:54.998130+00:00",
+  "command": [
+    "C:\\Users\\JR\\Documents\\GitHub\\AS_rainfall\\LAND_AS\\s4_train\\train.py",
+    "--study",
+    "weekly_land_v3_huber_dem025v4_temporal_broad",
+    "--cv-mode",
+    "loso_recent",
+    "--balanced-stations",
+    "--run",
+    "weekly_land_v3_huber_dem025v4_recent_bal",
+    "--dataset",
+    "LAND_AS/data/weekly_dataset_0p25km.npz",
+    "--seeds",
+    "3",
+    "--epochs",
+    "500",
+    "--patience",
+    "50",
+    "--workers",
+    "4"
+  ],
+  "cwd": "C:\\Users\\JR\\Documents\\GitHub\\AS_rainfall",
+  "python": {
+    "executable": "C:\\Users\\JR\\Documents\\GitHub\\AS_rainfall\\venv\\Scripts\\python.exe",
+    "version": "3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]",
+    "implementation": "CPython"
+  },
+  "platform": "Windows-10-10.0.26300-SP0",
+  "git": {
+    "commit": "448e2291366b49e61cb15b94c1824df219ede943",
+    "dirty": true,
+    "status": "M LAND_AS/README.md\n M LAND_AS/s3_model/engine.py\n M LAND_AS/s3_model/model.py\n M LAND_AS/s4_train/parallelize.py\n M LAND_AS/s4_train/train.py\n M LAND_AS/s4_train/tune.py\n?? LAND_AS/experiment_log.md\n?? LAND_AS/output/hp_tweedie_dem025v3.json\n?? LAND_AS/output/runs/weekly_land_v3_huber_dem025v2_recent_bal_2/\n?? LAND_AS/output/runs/weekly_land_v3_huber_dem025v4_recent_bal/\n?? LAND_AS/output/runs/weekly_land_v3_huber_demres_recent_bal_t271/\n?? LAND_AS/output/runs/weekly_land_v3_huber_demres_recent_bal_t69/\n?? LAND_AS/output/tuning/smoke_tweedie/\n?? LAND_AS/output/tuning/weekly_land_v3_huber_dem025_loso_broad/\n?? LAND_AS/output/tuning/weekly_land_v3_huber_dem025v4_temporal_broad/\n?? LAND_AS/scripts/estimate_tweedie_p.py\n?? nul"
+  },
+  "dataset": {
+    "path": "LAND_AS\\data\\weekly_dataset_0p25km.npz",
+    "exists": true,
+    "sha256": "fb2405c3645a47d80d8e2409ebe138c57bbf2ede43b7a0d8436c5e27fbc3fb57",
+    "size_bytes": 10828417
+  },
+  "packages": {
+    "numpy": "2.3.3",
+    "pandas": "2.3.2",
+    "scikit-learn": "1.7.2",
+    "torch": "2.8.0+cu129",
+    "optuna": "4.5.0",
+    "xarray": "2025.9.0",
+    "scipy": "1.16.2"
+  },
+  "source_files": [
+    {
+      "path": "LAND_AS/s4_train/train.py",
+      "sha256": "35bf6f89791e49fefd60fb9739d18edbb97316f07808ee76c11072e87d65d09f"
+    },
+    {
+      "path": "LAND_AS/s4_train/parallelize.py",
+      "sha256": "f70f91694302310c85c633da364539d054abe6e2742e6ed69f2856f876c5dc82"
+    },
+    {
+      "path": "LAND_AS/s4_train/tune.py",
+      "sha256": "fbcbcdd090f8e185473eb27790fb872ac89db72abce081ab072d52a72f16fce1"
+    },
+    {
+      "path": "LAND_AS/s3_model/model.py",
+      "sha256": "ec6e77712a3e9599d6e88a65e2a998f3d71644712cccdcf9a63e0f8a6121d7b3"
+    },
+    {
+      "path": "LAND_AS/s3_model/engine.py",
+      "sha256": "ac7af86bc3dafb48b4d9cb2d6202472f2b0164be370c918712e9b70fcc77f0fe"
+    },
+    {
+      "path": "LAND_AS/s3_model/metrics.py",
+      "sha256": "c6d6c9b060421afff907284dc856a99e116a7788d4a3d8e1abc4366ff980f2c7"
+    },
+    {
+      "path": "LAND_AS/s5_evaluate/evaluate.py",
+      "sha256": "85e6f2a8016c84b93a8f75679d25ab0f7c7153cbc374cf200a757736de0743af"
+    },
+    {
+      "path": "LAND_AS/s2_dataset/data.py",
+      "sha256": "d3277425846e7692400e6a9a68b42c8ec33391744bedf88e8915099de730b5c4"
+    },
+    {
+      "path": "LAND_AS/config.py",
+      "sha256": "fed4d3b5fd75cc88c83b35c2a4a463ef10a9fc36307b298cc20320b64d61277a"
+    },
+    {
+      "path": "LAND_AS/provenance.py",
+      "sha256": "fc10d7301574a8fc1b1774a0e3c3beba3db3a3e6f18df82d4eaf83365c347522"
+    },
+    {
+      "path": "LAND_AS/s1_prepare/prepare.py",
+      "sha256": "ab3ae785f0f95581baf58e844248e1b624c0613d500ae2adc2aef7fbd8ed4f7c"
+    },
+    {
+      "path": "LAND_AS/s1_prepare/config.py",
+      "sha256": "f317e54fe7b7f83e565581104b58c41badcd974c85853bc72ab1542cae365f6a"
+    },
+    {
+      "path": "LAND_AS/s1_prepare/assemble_dataset.py",
+      "sha256": "a47725320b86be5bd6f4eec03a9c03610616955e6fa95fd2a7604220701b6cc4"
+    },
+    {
+      "path": "LAND_AS/s1_prepare/build_features.py",
+      "sha256": "063c2a673cab18fbf7793eb2b8d88634e3835cb04283cbcaaab311de74c5465d"
+    },
+    {
+      "path": "LAND_AS/s1_prepare/load_raw.py",
+      "sha256": "d63962200ecc16f80c889b1b0732d0f08aaae7711112adeff5f8d8492fded3e5"
+    }
+  ]
+}

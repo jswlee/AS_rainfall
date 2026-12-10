@@ -1,0 +1,25 @@
+{
+  "climate_lag_weeks": 1,
+  "rain_lag_weeks": 3,
+  "learning_rate": 0.000157029708840554,
+  "weight_decay": 0.00015751320499779721,
+  "local_dem_cfg": 1,
+  "regional_dem_cfg": 1,
+  "monitor": "mae",
+  "opt_metric": "mae",
+  "min_epochs": 0,
+  "model_type": "huber",
+  "rainfall_weight": false,
+  "balanced_stations": false,
+  "cv_mode": "temporal",
+  "fold_agg": "mean",
+  "search_space": "core",
+  "dataset_freq": "weekly",
+  "dataset_paths": [
+    "LAND_AS\\data\\weekly_dataset_0p25km.npz"
+  ],
+  "dem_cell_km": 0.25,
+  "loss_type": "tweedie",
+  "huber_delta": 0.5,
+  "tweedie_p": 1.609
+}

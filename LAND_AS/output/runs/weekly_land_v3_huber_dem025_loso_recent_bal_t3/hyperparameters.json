@@ -1,0 +1,23 @@
+{
+  "climate_units": 360,
+  "dem_units": 96,
+  "month_units": 32,
+  "hidden_units": 384,
+  "dropout": 0.2908020849831183,
+  "dem_size": 8,
+  "climate_lag_weeks": 1,
+  "rain_lag_weeks": 2,
+  "batch_size": 1024,
+  "learning_rate": 0.0014312604696692759,
+  "weight_decay": 3.151987295193886e-05,
+  "local_dem_cfg": 2,
+  "regional_dem_cfg": 6,
+  "lightweight": 0,
+  "use_lag": 1,
+  "dem_elev_only": 0,
+  "dataset_freq": "weekly",
+  "dem_cell_km": 0.25,
+  "dataset_path": "LAND_AS\\data\\weekly_dataset_0p25km.npz",
+  "train_cv_mode": "loso_recent",
+  "balanced_stations": true
+}

@@ -146,12 +146,14 @@ def prediction_mean(model, raw):
 
 
 def training_loss(model, raw, target, rainfall_weight=False, huber_delta=0.5, loss_type=None,
-                  dry_wet_ratio=1.0, lambda_bce=1.0):
+                  dry_wet_ratio=1.0, lambda_bce=1.0, tweedie_p=1.5):
     if model.output_kind == "gamma":
         return gamma_nll(raw, target, rainfall_weight)
     if model.output_kind == "bern_gamma":
         return bernoulli_gamma_nll(raw, target, dry_wet_ratio, lambda_bce, rainfall_weight)
     target = target.reshape(-1)
+    if loss_type == "tweedie":
+        return tweedie_deviance(prediction_mean(model, raw), target, tweedie_p).mean()
     losses = F.huber_loss(prediction_mean(model, raw), target, delta=huber_delta, reduction="none")
     if loss_type in (None, "huber"):
         return losses.mean()
@@ -159,6 +161,27 @@ def training_loss(model, raw, target, rainfall_weight=False, huber_delta=0.5, lo
         weight = torch.log1p(target.clamp(min=0)).detach()
         return (losses * weight / weight.mean().clamp(min=1e-8)).mean()
     raise ValueError(f"Unknown scalar loss_type: {loss_type!r}")
+
+
+def tweedie_deviance(mu, y, p):
+    """Tweedie unit deviance for Var = phi * mu**p (Hunt 2025, arXiv:2509.08369).
+
+    Scalar-head alternative to Huber: 1<p<2 is the compound Poisson-Gamma
+    deviance -- a likelihood matching rainfall's zero mass and skewed positive
+    tail. The gradient 2*mu**-p*(mu-y) reweights the MSE residual by mu**-p,
+    so wet weeks carry more relative weight than dry weeks. p->1 and p->2 give
+    the Poisson and Gamma deviance limits. The point prediction stays the
+    softplus mean; only the loss changes.
+    """
+    y = y.clamp(min=0)
+    mu = mu.clamp(min=1e-6)
+    if abs(p - 1.0) < 1e-3:
+        return 2 * (y * torch.log(y.clamp(min=1e-6) / mu) - y + mu)
+    if abs(p - 2.0) < 1e-3:
+        return 2 * (y / mu - torch.log(y.clamp(min=1e-6) / mu) - 1)
+    return 2 * (y.pow(2 - p) / ((1 - p) * (2 - p))
+                - y * mu.pow(1 - p) / (1 - p)
+                + mu.pow(2 - p) / (2 - p))
 
 
 def gamma_nll(raw, target, rainfall_weight=False):

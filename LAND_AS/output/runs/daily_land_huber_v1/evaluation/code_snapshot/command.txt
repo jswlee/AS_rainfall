@@ -1,0 +1,1 @@
+C:\Users\JR\Documents\GitHub\AS_rainfall\LAND_AS\s5_evaluate\evaluate.py --run daily_land_huber_v1 --daily

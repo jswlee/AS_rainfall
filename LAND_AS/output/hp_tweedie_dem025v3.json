@@ -1,0 +1,23 @@
+{
+  "climate_units": 600,
+  "dem_units": 96,
+  "month_units": 16,
+  "hidden_units": 384,
+  "dropout": 0.32119288197189066,
+  "dem_size": 10,
+  "climate_lag_weeks": 0,
+  "rain_lag_weeks": 3,
+  "batch_size": 2048,
+  "learning_rate": 0.000433400939356889,
+  "weight_decay": 0.00016715392029565938,
+  "local_dem_cfg": 3,
+  "regional_dem_cfg": 8,
+  "monitor": "mse",
+  "min_epochs": 30,
+  "model_type": "huber",
+  "rainfall_weight": false,
+  "balanced_stations": true,
+  "loss_type": "tweedie",
+  "tweedie_p": 1.609,
+  "huber_delta": 0.5
+}
